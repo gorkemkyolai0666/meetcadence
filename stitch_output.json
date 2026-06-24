@@ -1,0 +1,33 @@
+{
+  "projectName": "MeetCadence",
+  "designDirection": "Architectural Emerald Scheduling (Stripe/Linear caliber)",
+  "stitchProjectId": "projects/1212870524697237214",
+  "designTokens": {
+    "projectName": "MeetCadence",
+    "designDirection": "Architectural Emerald Scheduling",
+    "colors": {
+      "primary": "#065f46",
+      "primaryDeep": "#004532",
+      "primaryContainer": "#a6f2d1",
+      "onPrimary": "#ffffff",
+      "accentEmerald": "#0e9f6e",
+      "error": "#be123c",
+      "warning": "#b45309",
+      "ink": "#0b1c30",
+      "slate": "#3f465c",
+      "surfaceLight": "#f8f9ff",
+      "surfaceDark": "#09090b"
+    },
+    "fonts": {
+      "heading": "Inter",
+      "body": "Inter",
+      "mono": "JetBrains Mono"
+    },
+    "radius": "8px",
+    "layout": "light-first-fixed-rail-data-dense",
+    "ports": {
+      "frontend": 3965,
+      "backend": 4965
+    }
+  }
+}

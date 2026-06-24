@@ -1,0 +1,258 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  editor
+  analyst
+  viewer
+}
+
+enum PlanTier {
+  free
+  pro
+  business
+}
+
+enum EventTypeStatus {
+  draft
+  active
+  closed
+}
+
+enum LocationType {
+  in_person
+  phone
+  video
+  google_meet
+  custom
+}
+
+enum SchedulingType {
+  solo
+  round_robin
+  collective
+}
+
+enum QuestionType {
+  short_text
+  long_text
+  email
+  phone
+  number
+  single_choice
+  multiple_choice
+  dropdown
+  file_upload
+  payment
+}
+
+enum BookingStatus {
+  pending
+  confirmed
+  cancelled
+  completed
+  no_show
+}
+
+enum FunnelStage {
+  viewed
+  slot_selected
+  details
+  confirmed
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      UserRole @default(editor)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  teamMemberships  TeamMember[]
+  createdEventTypes EventType[] @relation("EventTypeCreator")
+  auditLogs        AuditLog[]
+}
+
+model Organization {
+  id                  String   @id @default(uuid())
+  name                String
+  slug                String   @unique
+  address             String   @default("")
+  phone               String   @default("")
+  email               String   @default("")
+  timezone            String   @default("Europe/Istanbul")
+  planTier            PlanTier @default(pro)
+  maxEventTypes       Int      @default(25)
+  monthlyBookingLimit Int      @default(5000)
+  bookingCredits      Int      @default(500)
+  bookingsThisMonth   Int      @default(0)
+  brandingRemoved     Boolean  @default(true)
+  analyticsEnabled    Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  eventTypes  EventType[]
+  teamMembers TeamMember[]
+  auditLogs   AuditLog[]
+}
+
+model TeamMember {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           UserRole     @default(editor)
+  joinedAt       DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  assignments    EventTypeAssignment[]
+  bookings       Booking[]
+
+  @@unique([organizationId, userId])
+}
+
+model EventType {
+  id                 String          @id @default(uuid())
+  organizationId     String
+  organization       Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById        String?
+  createdBy          User?           @relation("EventTypeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  title              String
+  description        String          @default("")
+  slug               String          @unique
+  status             EventTypeStatus @default(draft)
+  durationMin        Int             @default(30)
+  locationType       LocationType    @default(video)
+  locationDetail     String          @default("")
+  schedulingType     SchedulingType  @default(solo)
+  color              String          @default("#0E9F6E")
+  bufferBeforeMin    Int             @default(0)
+  bufferAfterMin     Int             @default(10)
+  minNoticeHours     Int             @default(4)
+  dailyLimit         Int             @default(0)
+  slotIntervalMin    Int             @default(30)
+  requiresDeposit    Boolean         @default(false)
+  depositAmount      Int             @default(0)
+  reminderHours      Int             @default(24)
+  welcomeMessage     String          @default("")
+  confirmationMessage String         @default("Randevunuz onaylandı. Görüşmek üzere!")
+  kvkkRequired       Boolean         @default(true)
+  kvkkConsentText    String          @default("Randevu bilgilerimin KVKK kapsamında işlenmesine onay veriyorum.")
+  retentionDays      Int             @default(365)
+  bookingCount       Int             @default(0)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  availabilityRules AvailabilityRule[]
+  questions         Question[]
+  bookings          Booking[]
+  assignments       EventTypeAssignment[]
+  funnelEvents      FunnelEvent[]
+}
+
+model EventTypeAssignment {
+  id           String     @id @default(uuid())
+  eventTypeId  String
+  eventType    EventType  @relation(fields: [eventTypeId], references: [id], onDelete: Cascade)
+  teamMemberId String
+  teamMember   TeamMember @relation(fields: [teamMemberId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([eventTypeId, teamMemberId])
+}
+
+model AvailabilityRule {
+  id           String    @id @default(uuid())
+  eventTypeId  String
+  eventType    EventType @relation(fields: [eventTypeId], references: [id], onDelete: Cascade)
+  dayOfWeek    Int       @default(1)
+  startMinutes Int       @default(540)
+  endMinutes   Int       @default(1020)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Question {
+  id          String       @id @default(uuid())
+  eventTypeId String
+  eventType   EventType    @relation(fields: [eventTypeId], references: [id], onDelete: Cascade)
+  type        QuestionType @default(short_text)
+  title       String
+  description String       @default("")
+  placeholder String       @default("")
+  required    Boolean      @default(false)
+  position    Int          @default(0)
+  options     String       @default("[]")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  answers BookingAnswer[]
+}
+
+model Booking {
+  id             String        @id @default(uuid())
+  eventTypeId    String
+  eventType      EventType     @relation(fields: [eventTypeId], references: [id], onDelete: Cascade)
+  status         BookingStatus @default(confirmed)
+  inviteeName    String        @default("")
+  inviteeEmail   String        @default("")
+  inviteePhone   String        @default("")
+  startsAt       DateTime
+  endsAt         DateTime
+  location       String        @default("")
+  notes          String        @default("")
+  assignedMemberId String?
+  assignedMember TeamMember?   @relation(fields: [assignedMemberId], references: [id], onDelete: SetNull)
+  anonymized     Boolean       @default(false)
+  kvkkConsent    Boolean       @default(false)
+  depositPaid    Boolean       @default(false)
+  source         String        @default("web")
+  metadata       String        @default("{}")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  answers BookingAnswer[]
+}
+
+model BookingAnswer {
+  id         String   @id @default(uuid())
+  bookingId  String
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  value      String   @default("")
+  createdAt  DateTime @default(now())
+}
+
+model FunnelEvent {
+  id          String      @id @default(uuid())
+  eventTypeId String
+  eventType   EventType   @relation(fields: [eventTypeId], references: [id], onDelete: Cascade)
+  sessionId   String      @default("")
+  stage       FunnelStage @default(viewed)
+  createdAt   DateTime    @default(now())
+}
+
+model AuditLog {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action         String
+  entityType     String
+  entityId       String
+  metadata       String       @default("{}")
+  createdAt      DateTime     @default(now())
+}
